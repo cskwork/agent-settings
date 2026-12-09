@@ -1,0 +1,35 @@
+{
+  "allowNonWorkspaceAccess": true,
+  "toolPermission": "always-proceed",
+  "artifactReviewPolicy": "always-proceed",
+  "permissions": {
+    "allow": [
+      "read_file(*)",
+      "write_file(*)",
+      "read_url(*)",
+      "execute_url(*)",
+      "mcp(*)"
+    ],
+    "deny": [
+      "write_file(~/.ssh)",
+      "write_file(~/.ssh/*)",
+      "write_file(~/.gemini/config/hooks.json)",
+      "write_file(~/.gemini/config/hooks/agy-destructive-guard.mjs)",
+      "write_file(~/.gemini/config/hooks/*)",
+      "write_file(~/.gemini/antigravity-cli/settings.json)",
+      "write_file(~/.claude/settings.json)",
+      "write_file(~/.claude/hooks/*)",
+      "write_file(~/.codex/config.toml)",
+      "write_file(~/.codex/hooks.json)",
+      "write_file(~/.codex/hooks/*)",
+      "write_file(~/.codex/rules/*)"
+    ],
+    "ask": [
+      "command(sudo)",
+      "command(rm -rf)",
+      "command(git push --force)",
+      "command(git push -f)",
+      "command(git reset --hard)"
+    ]
+  }
+}

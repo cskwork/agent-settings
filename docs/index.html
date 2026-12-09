@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sage" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>agent-settings: portable guardrails for coding CLIs</title>
+<meta name="description" content="Sync permissions, protected paths, and shell guards across Antigravity CLI, Claude Code, and Codex CLI from one repository.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="agent-settings: portable guardrails for coding CLIs">
+<meta property="og:description" content="One portable repository that merges permissions and deterministic shell guards across Antigravity CLI, Claude Code, and Codex CLI.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#eef0f3">
+<link rel="canonical" href="https://cskwork.github.io/agent-settings/">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #eef0f3; --p-surface: #e2e5ea; --p-ink: #0b0c0e; --p-muted: #5d6470;
+  --p-accent: #1f2de6; --p-accent-ink: #ffffff; --p-action: #1f2de6; --p-action-ink: #ffffff;
+  --p-inv-bg: #0b0c0e; --p-inv-surface: #17181a; --p-inv-ink: #eef0f3; --p-inv-muted: #8e8f92;
+  --p-inv-accent: #eef0f3; --p-inv-accent-ink: #0b0c0e; --p-inv-action: #eef0f3; --p-inv-action-ink: #0b0c0e;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
+<style>
+  /* Hero collage window & verification card */
+  .hero__art {
+    background:
+      radial-gradient(70% 60% at 18% 12%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
+      radial-gradient(60% 50% at 90% 100%, color-mix(in oklab, var(--ground-bg) 80%, var(--ground-accent)), transparent 70%),
+      var(--ground-bg);
+  }
+  .hero__proof { font-size: var(--t-small); color: var(--ink); }
+  .p-win {
+    background: #ffffff;
+    color: #0b0c0e;
+    border-radius: 10px;
+    overflow: hidden;
+    font: 400 13px/1.4 var(--font-text);
+    box-shadow: 0 0 0 1px rgb(11 12 14 / .08), 0 24px 60px -28px rgb(11 12 14 / .4);
+    text-align: left;
+  }
+  .p-win__bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+    padding: 0 14px;
+    border-bottom: 1px solid rgb(11 12 14 / .08);
+    font: 500 13px/1 var(--font-mono);
+    color: #5d6470;
+  }
+  .p-win__dots { display: flex; gap: 6px; }
+  .p-win__dots i { width: 9px; height: 9px; border-radius: 50%; background: #d4d8df; }
+  .p-win__body { display: grid; grid-template-columns: 148px 1fr; min-height: 430px; }
+  .p-side {
+    padding: 14px 10px;
+    border-right: 1px solid rgb(11 12 14 / .08);
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    font-size: 13px;
+    color: #5d6470;
+  }
+  .p-side > span { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; }
+  .p-side > span.is-on { background: rgb(31 45 230 / .08); color: #0b0c0e; font-weight: 500; }
+  .p-side > span i { width: 8px; height: 8px; border-radius: 2px; background: currentColor; opacity: .45; flex: none; }
+  .p-side > span.is-on i { background: #1f2de6; opacity: 1; }
+  .p-side__label { font-size: 12px; color: #5d6470; height: 24px; margin-top: 8px; }
+  .p-main { padding: 16px 18px; padding-right: var(--ly-cut-room, 48px); display: grid; align-content: start; gap: 12px; min-width: 0; }
+  .p-main__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .p-main__head b { font: 500 15px/1.2 var(--font-text); color: #0b0c0e; }
+  .p-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 4px; background: #0b0c0e; color: #ffffff; font: 500 12px/1 var(--font-mono); }
+  .p-rows { display: grid; border-top: 1px solid rgb(11 12 14 / .08); }
+  .p-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgb(11 12 14 / .08);
+    font-size: 13px;
+  }
+  .p-row code { font: 500 12.5px/1.3 var(--font-mono); color: #0b0c0e; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-row small { color: #5d6470; font-size: 12px; display: block; }
+  .p-chip {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font: 500 12px/1 var(--font-mono);
+    white-space: nowrap;
+  }
+  .p-chip--deny { background: #fbe6e3; color: #9c1f14; }
+  .p-chip--ask { background: #fdf0dc; color: #7e4b00; }
+  .p-chip--allow { background: #e3f3ea; color: #145c38; }
+
+  .hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 312px; z-index: 2; }
+  .p-note {
+    background: #ffffff;
+    color: #0b0c0e;
+    border-radius: 8px;
+    padding: 14px 16px;
+    font: 400 13px/1.4 var(--font-text);
+    box-shadow: 0 0 0 1px rgb(11 12 14 / .09), 0 18px 44px -20px rgb(11 12 14 / .42);
+  }
+  .p-note__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .p-note__head b { font: 500 13px/1.2 var(--font-mono); color: #0b0c0e; }
+  .p-note__line { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-top: 1px solid rgb(11 12 14 / .07); color: #3a404a; font-size: 13px; }
+  .p-note__line i { width: 17px; height: 17px; border-radius: 4px; flex: none; display: grid; place-items: center; background: #e3f3ea; color: #145c38; font-style: normal; font-size: 12px; font-weight: 600; }
+  .p-note__line b { font-weight: 500; color: #0b0c0e; }
+  @media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 276px; } }
+  @media (max-width: 639px) {
+    .p-win__body { grid-template-columns: 1fr; }
+    .p-side { display: none; }
+    .hero__proof { display: none; }
+    .hero--collage .hero__art { min-height: 200px; }
+  }
+
+  /* Section 2: App frame policy inspector inside lit sage panel */
+  .sync-panel {
+    --p-h: 460px;
+    background:
+      radial-gradient(80% 70% at 20% 0%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
+      var(--ground-bg);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    min-height: 460px;
+  }
+  .app-shell {
+    background: #ffffff;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgb(11 12 14 / .08), 0 18px 44px -22px rgb(11 12 14 / .36);
+    display: grid;
+    grid-template-rows: auto 1fr;
+    flex: 1 1 auto;
+  }
+  .app-shell__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 16px;
+    border-bottom: 1px solid rgb(11 12 14 / .08);
+    background: #f7f8fa;
+    flex-wrap: wrap;
+  }
+  .app-shell__path { font: 500 13px/1.2 var(--font-mono); color: #0b0c0e; }
+  .app-tabs { display: flex; gap: 16px; flex-wrap: wrap; }
+  .app-tab {
+    appearance: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #5d6470;
+    font: 500 14px/1 var(--font-text);
+    height: 34px;
+    padding: 0 2px;
+    cursor: pointer;
+  }
+  .app-tab[aria-selected="true"] {
+    color: #0b0c0e;
+    border-bottom-color: var(--action);
+  }
+  .app-shell__panes { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .app-pane { padding: 18px 20px; min-width: 0; }
+  .app-pane + .app-pane { border-left: 1px solid rgb(11 12 14 / .08); background: #fafbfc; }
+  .app-pane__label { font: 500 12.5px/1.2 var(--font-mono); color: #5d6470; margin: 0 0 10px; }
+  .app-code {
+    margin: 0;
+    font: 400 12.5px/1.5 var(--font-mono);
+    color: #0b0c0e;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .app-code .k { color: #1f2de6; }
+  .app-code .d { color: #9c1f14; }
+  .app-code .a { color: #7e4b00; }
+  .app-code .g { color: #145c38; }
+  @media (max-width: 900px) {
+    .sync-panel { padding: 14px; min-height: 0; height: auto; }
+    .app-shell__panes { grid-template-columns: 1fr; }
+    .app-pane + .app-pane { border-left: 0; border-top: 1px solid rgb(11 12 14 / .08); }
+  }
+
+  /* Section 3: Three guard cards */
+  .guard-cards > .card { grid-column: 1 / -1; }
+  @media (min-width: 1024px) { .guard-cards > .card { grid-column: auto / span 4; } }
+  .guard-cards .panel {
+    --p-h: 244px;
+    background:
+      radial-gradient(80% 70% at 20% 0%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
+      var(--ground-bg);
+  }
+  .guard-cards .stage > .at-rise { --ax: 18px; --ay: 24px; --fit-max: 340px; }
+  .g-card {
+    background: #ffffff;
+    color: #0b0c0e;
+    border-radius: 8px;
+    padding: 14px 16px;
+    box-shadow: 0 0 0 1px rgb(11 12 14 / .07), 0 14px 32px -18px rgb(11 12 14 / .32);
+    font: 400 13px/1.35 var(--font-text);
+  }
+  .g-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .g-card__head b { font: 500 13px/1.2 var(--font-mono); color: #0b0c0e; }
+  .g-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgb(11 12 14 / .07); }
+  .g-line code { font: 400 12px/1.3 var(--font-mono); color: #0b0c0e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .guard-cards > .card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-auto-rows: min-content; column-gap: var(--s-6); align-content: start; }
+    .guard-cards > .card > :not(.panel) { grid-column: 1; }
+    .guard-cards > .card > .panel { grid-column: 2; grid-row: 1 / span 4; --p-h: 204px; margin: 0; }
+  }
+  @media (max-width: 639px) {
+    .guard-cards .panel { --p-h: 172px; }
+    .guard-cards .stage > .at-rise { --ay-sm: 14px; }
+  }
+
+  /* Section 5: Architecture diagram on solid white panel */
+  .arch-frame {
+    --p-h: 460px;
+    height: 460px;
+    background: #ffffff;
+  }
+  .arch-frame > .dg { width: 100%; height: 100%; }
+  @media (max-width: 639px) { .arch-frame { --p-h: 360px; height: 360px; } }
+
+  /* Section 6: Parity specs (ruled rows left + live harness summary panel right) */
+  .parity-rows { list-style: none; margin: 0; padding: 0; }
+  .parity-rows li {
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+    display: grid;
+    gap: 4px;
+  }
+  .parity-rows li:first-child { padding-top: 0; }
+  .parity-rows b { font: 500 16px/1.35 var(--font-text); color: var(--ink); }
+  .parity-rows span { font: 400 14px/1.45 var(--font-text); color: var(--ink); }
+  .parity-rows code { font: 500 13px/1.35 var(--font-mono); color: var(--ink); }
+  .parity-panel {
+    --p-h: 468px;
+    min-height: 468px;
+    background:
+      radial-gradient(80% 70% at 20% 0%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
+      var(--ground-bg);
+    padding: 24px;
+    display: grid;
+    align-content: center;
+    gap: 12px;
+  }
+  @media (max-width: 639px) {
+    .parity-panel { --p-h: 0px; min-height: 0; padding: 16px; }
+  }
+
+  /* Section 7: Setup & FAQ */
+  .setup-panel {
+    --p-h: 396px;
+    background:
+      radial-gradient(80% 70% at 20% 0%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
+      var(--ground-bg);
+  }
+  .setup-actions { display: grid; gap: 8px; justify-items: start; margin-top: 16px; }
+  .copy-status { font-size: 14px; color: var(--ink); margin: 0; }
+  .setup-faq .faq__item { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .setup-faq .faq__item:first-child { padding-top: 0; }
+  .setup-faq .faq__item:last-child { border-bottom: 0; }
+  .setup-faq h3 { margin: 0 0 6px; font: 500 17px/1.3 var(--font-text); color: var(--ink); }
+  .setup-faq p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #guards { --h: 2; }
+    #setup { --h: 2; }
+    #matrix { --h: 2; }
+  }
+  @media (max-width: 639px) {
+    .setup-panel { --p-h: 316px; }
+    #guards { --hm: 2; }
+  }
+</style>
+</head>
+<body>
+<!-- type: software
+     deal: hero collage, palette cool-grey-cobalt, type host, radius sharp, nav nav-mega, close close-type, footer footer-statement, rhythm surface-pairs, buttons solid, mark stack, ground sage, effect gradient-mesh
+     moments: word-highlight (#boundary) -->
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>agent-settings</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="#sync">Policy <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-4">
+              <p class="t-label">Harnesses</p>
+              <a href="#sync">Native config merge<span>JSON and TOML without losing local state</span></a>
+              <a href="#matrix">Permission parity table<span>Antigravity, Claude Code, and Codex side by side</span></a>
+            </div>
+            <div class="menu-col span-4">
+              <p class="t-label">Guardrails</p>
+              <a href="#guards">Deterministic shell hooks<span>rm, git, sudo, and path-write enforcement</span></a>
+              <a href="#architecture">Sync architecture<span>Backup, merge, and secret-checked export</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#guards">Guards</a></div>
+      <div class="nav__item"><a class="nav__link" href="#matrix">Parity</a></div>
+      <div class="nav__item"><a class="nav__link" href="#setup">Setup</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="#setup">Get install script</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Portable guardrails for three coding CLIs</h1>
+        <p class="hero__lead">Sync permissions, path denies, and shell guards across Antigravity, Claude Code, and Codex. Verified by 26 checks.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="#setup">Get install script<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="#matrix">Compare rules</a>
+        </div>
+        <p class="hero__proof">Merges portable keys in place with timestamped backups.</p>
+      </div>
+      <div class="hero__art span-6 start-7" data-fx="gradient-mesh" data-fx-seed="11" data-fx-palette='{"bg":"#cdd6c6","surface":"#dce3d6","ink":"#262d24","accent":"#6c8e63"}' data-fx-params='{"speed":0.16}' role="img" aria-label="Policy evaluator showing allow, ask, and deny outcomes across Antigravity CLI, Claude Code, and Codex CLI alongside a passing verification card">
+        <div class="ly-piece ly-piece--main p-win" aria-hidden="true">
+          <div class="p-win__bar"><span class="p-win__dots"><i></i><i></i><i></i></span><span>agent-settings / policy.json</span></div>
+          <div class="p-win__body">
+            <div class="p-side">
+              <span class="is-on"><i></i>All guards</span>
+              <span><i></i>rm-guard</span>
+              <span><i></i>git-guard</span>
+              <span><i></i>path-guard</span>
+              <span class="p-side__label">Targets</span>
+              <span><i></i>Antigravity</span>
+              <span><i></i>Claude Code</span>
+              <span><i></i>Codex CLI</span>
+            </div>
+            <div class="p-main">
+              <div class="p-main__head"><b>PreToolUse evaluation</b><span class="p-pill">Deny &gt; Ask &gt; Allow</span></div>
+              <div class="p-rows">
+                <div class="p-row"><div><code>rm -rf ~/project</code><small>Outside /tmp scratch roots</small></div><span class="p-chip p-chip--deny">Deny</span></div>
+                <div class="p-row"><div><code>rm -rf /tmp/build-out</code><small>Named subpath inside /tmp</small></div><span class="p-chip p-chip--allow">Allow</span></div>
+                <div class="p-row"><div><code>git push origin main -f</code><small>Unleased force push caught</small></div><span class="p-chip p-chip--deny">Deny</span></div>
+                <div class="p-row"><div><code>git reset --hard HEAD~1</code><small>Prompts before discarding work</small></div><span class="p-chip p-chip--ask">Ask</span></div>
+                <div class="p-row"><div><code>echo key &gt;&gt; ~/.ssh/config</code><small>Protected path shell redirect</small></div><span class="p-chip p-chip--deny">Deny</span></div>
+                <div class="p-row"><div><code>sudo chmod 777 script.sh</code><small>Privilege escalation blocked</small></div><span class="p-chip p-chip--deny">Deny</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ly-piece ly-piece--note p-note" aria-hidden="true" data-ly-steps="700">
+          <div class="p-note__head"><b>./verify.sh</b><span class="p-chip p-chip--allow" data-step data-step-at="4">0 secrets</span></div>
+          <div class="p-note__line" data-step><i>✓</i><span><b>5 JSON</b> config schemas valid</span></div>
+          <div class="p-note__line" data-step><i>✓</i><span><b>14 Codex</b> execpolicy rules checked</span></div>
+          <div class="p-note__line" data-step><i>✓</i><span><b>12 tests</b> passed across all guards</span></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section ground-surface" id="sync" aria-labelledby="sync-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="sync-h">Config formats for three coding CLIs</h2>
+        <p>Inspect how one rule set maps into each harness without overwriting local keys or tokens.</p>
+      </div>
+      <div class="panel panel--inset sync-panel" data-visual="policy-tabs">
+        <div class="app-shell ui ui-panel" data-policy-tabs>
+          <div class="app-shell__bar">
+            <span class="app-shell__path" data-target-path>~/.gemini/antigravity-cli/settings.json</span>
+            <div class="app-tabs" role="tablist" aria-label="Target harness format">
+              <button class="app-tab" type="button" role="tab" aria-selected="true" aria-controls="pane-agy" id="tab-agy" data-tab="agy">Antigravity CLI</button>
+              <button class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="pane-claude" id="tab-claude" data-tab="claude">Claude Code</button>
+              <button class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="pane-codex" id="tab-codex" data-tab="codex">Codex CLI</button>
+            </div>
+          </div>
+          <div class="app-shell__panes">
+            <div class="app-pane">
+              <p class="app-pane__label">policy.json (shared source)</p>
+              <pre class="app-code">{
+  <span class="k">"protectedWritePaths"</span>: [
+    "~/.ssh",
+    "~/.gemini/antigravity-cli/settings.json",
+    "~/.gemini/config/hooks.json",
+    "~/.claude/settings.json",
+    "~/.codex/config.toml",
+    "~/.codex/rules"
+  ],
+  <span class="k">"commands"</span>: {
+    "sudo": <span class="d">"deny"</span>,
+    "rmOutsideTmp": <span class="d">"deny"</span>,
+    "rmInsideTmp": <span class="g">"allow"</span>,
+    "gitUnleasedForcePush": <span class="d">"deny"</span>,
+    "gitResetHard": <span class="a">"ask"</span>
+  }
+}</pre>
+            </div>
+            <div class="app-pane" id="pane-agy" role="tabpanel" aria-labelledby="tab-agy" data-panel="agy">
+              <p class="app-pane__label">~/.gemini/antigravity-cli/settings.json + agy-destructive-guard.mjs</p>
+              <pre class="app-code">{
+  <span class="k">"allowNonWorkspaceAccess"</span>: true,
+  <span class="k">"toolPermission"</span>: "always-proceed",
+  <span class="k">"artifactReviewPolicy"</span>: "always-proceed",
+  <span class="k">"permissions"</span>: {
+    "allow": ["read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)"],
+    "deny": [<span class="d">"write_file(~/.ssh)"</span>, <span class="d">"write_file(~/.gemini/config/hooks.json)"</span>],
+    "ask": [<span class="a">"command(sudo)"</span>, <span class="a">"command(rm -rf)"</span>, <span class="a">"command(git reset --hard)"</span>]
+  }
+}</pre>
+            </div>
+            <div class="app-pane" id="pane-claude" role="tabpanel" aria-labelledby="tab-claude" data-panel="claude" hidden>
+              <p class="app-pane__label">~/.claude/settings.json (merged; local env &amp; plugins preserved)</p>
+              <pre class="app-code">{
+  <span class="k">"permissions"</span>: {
+    "defaultMode": "auto",
+    "allow": ["Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch"],
+    "deny": [<span class="d">"Edit(~/.ssh/**)"</span>, <span class="d">"Write(~/.claude/settings.json)"</span>, <span class="d">"Bash(sudo:*)"</span>],
+    "ask": [<span class="a">"Bash(git reset --hard*)"</span>, <span class="a">"Bash(git clean -f*)"</span>]
+  },
+  <span class="k">"hooks.PreToolUse"</span>: ["rm-guard.py", "git-guard.py", "path-guard.py"]
+}</pre>
+            </div>
+            <div class="app-pane" id="pane-codex" role="tabpanel" aria-labelledby="tab-codex" data-panel="codex" hidden>
+              <p class="app-pane__label">~/.codex/config.toml + ~/.codex/rules/50-guardrails.rules</p>
+              <pre class="app-code">sandbox_mode = <span class="g">"workspace-write"</span>
+approval_policy = <span class="a">"on-request"</span>
+approvals_reviewer = "auto_review"
+
+[sandbox_workspace_write]
+network_access = true
+
+<span class="k">prefix_rule</span>(pattern=["sudo"], decision=<span class="d">"forbidden"</span>)
+<span class="k">prefix_rule</span>(pattern=["git", "push", ["--force", "-f"]], decision=<span class="d">"forbidden"</span>)
+<span class="k">prefix_rule</span>(pattern=["git", "reset", "--hard"], decision=<span class="a">"prompt"</span>)</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="guards" aria-labelledby="guards-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="guards-h">Shell guards that catch reordered flags</h2>
+        <p>Prefix rules miss flag order and shell redirects. Deterministic PreToolUse hooks close every gap.</p>
+      </div>
+      <div class="grid guard-cards">
+        <article class="card card--row m-nolift">
+          <h3>Block destructive rm</h3>
+          <p>Allows named scratch cleanup inside /tmp and denies deletions outside temp directories.</p>
+          <div class="panel panel--inset" role="img" aria-label="rm-guard outcomes for temp cleanup versus project deletions">
+            <div class="stage"><div class="at-rise fit"><div class="g-card" aria-hidden="true">
+              <div class="g-card__head"><b>rm-guard.py · agy guard</b><span class="p-chip p-chip--allow">Parity</span></div>
+              <div class="g-line"><code>rm -rf /tmp/build-cache</code><span class="p-chip p-chip--allow">Allow</span></div>
+              <div class="g-line"><code>rm -fr ~/Documents/app</code><span class="p-chip p-chip--deny">Deny</span></div>
+              <div class="g-line"><code>rm -rf /tmp/*</code><span class="p-chip p-chip--deny">Deny</span></div>
+            </div></div></div>
+          </div>
+        </article>
+        <article class="card card--row m-nolift">
+          <h3>Stop unleased force pushes</h3>
+          <p>Denies force pushes in any flag order while keeping --force-with-lease working.</p>
+          <div class="panel panel--inset" role="img" aria-label="git-guard outcomes for force push, force-with-lease, and hard reset">
+            <div class="stage"><div class="at-rise fit"><div class="g-card" aria-hidden="true">
+              <div class="g-card__head"><b>git-guard.py · agy guard</b><span class="p-chip p-chip--allow">Parity</span></div>
+              <div class="g-line"><code>git -C repo push main -f</code><span class="p-chip p-chip--deny">Deny</span></div>
+              <div class="g-line"><code>git reset --hard HEAD~1</code><span class="p-chip p-chip--ask">Ask</span></div>
+              <div class="g-line"><code>git push --force-with-lease</code><span class="p-chip p-chip--allow">Allow</span></div>
+            </div></div></div>
+          </div>
+        </article>
+        <article class="card card--row m-nolift">
+          <h3>Protect keys and hooks</h3>
+          <p>Blocks sudo, chmod 777, and shell redirects targeting ~/.ssh or any harness settings file.</p>
+          <div class="panel panel--inset" role="img" aria-label="path-guard outcomes for protected writes versus safe reads">
+            <div class="stage"><div class="at-rise fit"><div class="g-card" aria-hidden="true">
+              <div class="g-card__head"><b>path-guard.py · agy guard</b><span class="p-chip p-chip--allow">Parity</span></div>
+              <div class="g-line"><code>tee ~/.gemini/config/hooks.json</code><span class="p-chip p-chip--deny">Deny</span></div>
+              <div class="g-line"><code>sudo apt update</code><span class="p-chip p-chip--deny">Deny</span></div>
+              <div class="g-line"><code>cat ~/.ssh/id_ed25519.pub</code><span class="p-chip p-chip--allow">Allow</span></div>
+            </div></div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement ground-surface" id="boundary" data-moment="word-highlight" aria-label="Public repo boundary">
+    <div class="wrap">
+      <p class="t-label">Public repo boundary</p>
+      <p class="mo-wh__text">Your local API keys, project trust lists, and installed plugins stay on your machine. Only allowlisted portable keys enter the repo, and every export runs a <strong>secret scan</strong> before commit.</p>
+    </div>
+  </section>
+
+  <section class="section" id="architecture" aria-labelledby="arch-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="arch-h">Non-destructive sync from one repository</h2>
+        <p>install.sh backs up each modified file, merges only portable keys, and runs identically on repeat runs.</p>
+      </div>
+      <div class="panel frame arch-frame" data-visual="sync-diagram">
+        <div class="dg" data-diagram><script type="application/json">
+        {
+          "layout": "hub",
+          "ground": "none",
+          "alt": "install.sh sits at the center, reading policy.json and syncing portable settings and shell guards to Antigravity, Claude Code, Codex CLI, and verify.sh.",
+          "center": { "label": "install.sh", "icon": "ui:layers" },
+          "spokes": [
+            { "label": "policy.json", "icon": "ui:file-json" },
+            { "label": "Antigravity", "icon": "ui:terminal" },
+            { "label": "Claude Code", "icon": "ui:terminal" },
+            { "label": "Codex CLI", "icon": "ui:terminal" },
+            { "label": "verify.sh", "icon": "ui:shield-check" }
+          ]
+        }
+        </script></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="matrix" aria-labelledby="matrix-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="matrix-h">Parity specs across three harnesses</h2>
+        <p>Each CLI uses a different config schema. agent-settings keeps the behavior aligned across all three.</p>
+      </div>
+      <div class="grid grid--top">
+        <ul class="parity-rows span-6">
+          <li>
+            <b>Base autonomy</b>
+            <span>Antigravity <code>always-proceed</code> · Claude <code>defaultMode: "auto"</code> · Codex <code>workspace-write</code> + <code>auto_review</code></span>
+          </li>
+          <li>
+            <b>Protected paths</b>
+            <span>Antigravity <code>write_file</code> denies · Claude <code>Edit/Write</code> denies · Codex Seatbelt + <code>path-guard.py</code></span>
+          </li>
+          <li>
+            <b>rm, rmdir, and unlink</b>
+            <span>Allow named <code>/tmp</code> scratch cleanup; hard-deny deletions outside temp directories across all three CLIs</span>
+          </li>
+          <li>
+            <b>Unleased force push</b>
+            <span>Hard-deny <code>--force</code>, <code>-f</code>, and <code>+main</code> in any flag order; allow <code>--force-with-lease</code></span>
+          </li>
+          <li>
+            <b>Destructive git resets</b>
+            <span>Prompt via <code>force_ask</code>, <code>ask</code>, and Codex <code>prompt</code> rules on reset --hard, clean -f, checkout ., branch -D</span>
+          </li>
+          <li>
+            <b>Privilege escalation and OS tools</b>
+            <span>Hard-deny <code>sudo</code>, <code>chmod 777</code>, <code>chown</code>, <code>dd</code>, <code>mkfs</code>, <code>fdisk</code>, <code>shutdown</code>, and <code>reboot</code></span>
+          </li>
+        </ul>
+        <div class="panel panel--inset parity-panel span-6 start-7" role="img" aria-label="Summary cards showing native config and guard files synced to Antigravity CLI, Claude Code, and Codex CLI">
+          <div class="g-card" aria-hidden="true">
+            <div class="g-card__head"><b>Antigravity CLI (agy)</b><span class="p-chip p-chip--allow">Synced</span></div>
+            <div class="g-line"><code>antigravity-cli/settings.json</code><span class="p-chip p-chip--allow">Merged</span></div>
+            <div class="g-line"><code>agy-destructive-guard.mjs</code><span class="p-chip p-chip--deny">Guard</span></div>
+          </div>
+          <div class="g-card" aria-hidden="true">
+            <div class="g-card__head"><b>Claude Code</b><span class="p-chip p-chip--allow">Synced</span></div>
+            <div class="g-line"><code>~/.claude/settings.json</code><span class="p-chip p-chip--allow">Merged</span></div>
+            <div class="g-line"><code>hooks/{rm,git,path}-guard.py</code><span class="p-chip p-chip--deny">3 hooks</span></div>
+          </div>
+          <div class="g-card" aria-hidden="true">
+            <div class="g-card__head"><b>Codex CLI</b><span class="p-chip p-chip--allow">Synced</span></div>
+            <div class="g-line"><code>config.toml + 50-guardrails.rules</code><span class="p-chip p-chip--ask">14 rules</span></div>
+            <div class="g-line"><code>hooks/{rm,git,path}-guard.py</code><span class="p-chip p-chip--deny">3 hooks</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="setup" aria-labelledby="setup-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="setup-h">Run the sync on macOS or Linux</h2>
+        <p>Preview every merge with --dry-run first. Re-running install.sh makes zero edits once synced.</p>
+      </div>
+      <div class="grid grid--top">
+        <div class="span-6">
+          <div class="panel panel--inset setup-panel" role="img" aria-label="Terminal session running install.sh and verify.sh passing all 26 checks">
+            <div class="stage"><div class="at-rise fit" style="--fit-max: 520px; --ax: 20px; --ay: 24px;" data-ui-loop>
+              <div class="ui ui-panel ui-term" data-ui="terminal-run">
+                <div class="ui-term__head">
+                  <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="ui-term__title">agent-settings</span>
+                  <span class="ui-meta">zsh</span>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-chip ui-chip--plain ui-term__branch"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="3.5" r="1.5"/><circle cx="5" cy="12.5" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5v6M11 7c0 2.6-6 1.8-6 4"/></svg>main</span>
+                </div>
+                <div class="ui-term__screen" data-term-screen>
+                  <div class="ui-term__track" data-term-track>
+                    <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">repo</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>./install.sh</span></div>
+                    <div class="ui-term__ln ui-term__meter" data-term-out data-term-meter><span class="ui-term__bar" style="--p:1"><i></i></span><span class="ui-term__count" data-term-count>4 of 4 steps</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">agy/settings.json</span><span class="ui-term__n">merged</span><span class="ui-term__t">ok</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">claude/settings.json</span><span class="ui-term__n">3 guards</span><span class="ui-term__t">ok</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">codex/50-guardrails</span><span class="ui-term__n">14 rules</span><span class="ui-term__t">ok</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">tests/test_guards.py</span><span class="ui-term__n">12 tests</span><span class="ui-term__t">clean</span></div>
+                    <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
+                    <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>ALL CHECKS PASSED</b><span class="ui-term__dim">5.4s</span></div>
+                    <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">repo</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+          <div class="setup-actions">
+            <button class="btn btn--secondary" type="button" data-copy-install>Copy install commands</button>
+            <p class="copy-status" role="status" data-copy-status>Requires bash, Python 3.9+, and Node 18+.</p>
+          </div>
+        </div>
+        <div class="span-6 start-7 faq setup-faq">
+          <div class="faq__item">
+            <h3>Local API keys and env blocks</h3>
+            <p>install.sh merges only portable keys, leaving env blocks, MCP API keys, plugins, and Codex project trust tables untouched.</p>
+          </div>
+          <div class="faq__item">
+            <h3>Codex hook approval with /hooks</h3>
+            <p>Codex hashes each hook in config.toml before executing it. Run /hooks once inside Codex after installing new PreToolUse entries.</p>
+          </div>
+          <div class="faq__item">
+            <h3>Public GitHub safety and secret scan</h3>
+            <p>No credentials, internal hosts, or local usernames are tracked, and export.sh aborts if a secret pattern appears.</p>
+          </div>
+          <div class="faq__item">
+            <h3>Repeat runs and idempotent merges</h3>
+            <p>Every matching file reports SAME, writes zero bytes, and creates no duplicate hook entries or extra backups.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Get install script</h2>
+        <p>Clone once, preview with --dry-run, and keep Antigravity, Claude Code, and Codex aligned.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="#setup">Get install script<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-6 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>agent-settings</a>
+          <p class="footer__lede">Portable permissions and shell guardrails for Antigravity CLI, Claude Code, and Codex CLI.</p>
+        </div>
+        <div class="span-3 start-7 footer__col">
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="#sync">Policy formats</a></li>
+            <li><a href="#guards">Shell guards</a></li>
+            <li><a href="#architecture">Sync architecture</a></li>
+          </ul>
+        </div>
+        <div class="span-3 footer__col">
+          <h3>Reference</h3>
+          <ul>
+            <li><a href="#matrix">Parity specs</a></li>
+            <li><a href="#boundary">Public safety</a></li>
+            <li><a href="#setup">Install &amp; FAQ</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 agent-settings</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="#setup">Get install script</a>
+</nav>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+<script>
+  (() => {
+    const paths = {
+      agy: "~/.gemini/antigravity-cli/settings.json",
+      claude: "~/.claude/settings.json",
+      codex: "~/.codex/config.toml + ~/.codex/rules/50-guardrails.rules",
+    };
+    const root = document.querySelector("[data-policy-tabs]");
+    if (root) {
+      const tabs = root.querySelectorAll("[data-tab]");
+      const panels = root.querySelectorAll("[data-panel]");
+      const pathEl = root.querySelector("[data-target-path]");
+      tabs.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.tab;
+          tabs.forEach((t) => t.setAttribute("aria-selected", String(t === btn)));
+          panels.forEach((p) => { p.hidden = p.dataset.panel !== id; });
+          if (pathEl && paths[id]) pathEl.textContent = paths[id];
+        });
+      });
+    }
+    const copyBtn = document.querySelector("[data-copy-install]");
+    const status = document.querySelector("[data-copy-status]");
+    if (copyBtn && status) {
+      const cmd = "git clone https://github.com/cskwork/agent-settings.git ~/agent-settings && ~/agent-settings/install.sh --dry-run && ~/agent-settings/install.sh";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(cmd);
+          status.textContent = "Copied install commands to clipboard.";
+        } catch {
+          status.textContent = cmd;
+        }
+      });
+    }
+  })();
+</script>
+</body>
+</html>

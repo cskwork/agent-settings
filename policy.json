@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "description": "Single source of truth for portable permissions and deterministic shell guardrails across Antigravity CLI (agy), Claude Code, and Codex CLI.",
+  "protectedWritePaths": [
+    "~/.ssh",
+    "~/.gemini/config/hooks.json",
+    "~/.gemini/config/hooks/agy-destructive-guard.mjs",
+    "~/.gemini/config/hooks",
+    "~/.gemini/antigravity-cli/settings.json",
+    "~/.claude/settings.json",
+    "~/.claude/hooks",
+    "~/.codex/config.toml",
+    "~/.codex/hooks.json",
+    "~/.codex/hooks",
+    "~/.codex/rules"
+  ],
+  "commands": {
+    "sudo": "deny",
+    "rmOutsideTmp": "deny",
+    "rmInsideTmp": "allow",
+    "gitUnleasedForcePush": "deny",
+    "gitResetHard": "ask",
+    "gitCleanForce": "ask",
+    "gitCheckoutDot": "ask",
+    "gitRestoreDot": "ask",
+    "gitBranchForceDelete": "ask",
+    "catastrophicOs": [
+      "chmod 777",
+      "chown",
+      "dd",
+      "mkfs",
+      "fdisk",
+      "shutdown",
+      "reboot",
+      "halt",
+      "poweroff"
+    ]
+  },
+  "harnesses": {
+    "agy": {
+      "settingsPath": "~/.gemini/antigravity-cli/settings.json",
+      "hooksJsonPath": "~/.gemini/config/hooks.json",
+      "hooksDir": "~/.gemini/config/hooks"
+    },
+    "claude": {
+      "settingsPath": "~/.claude/settings.json",
+      "hooksDir": "~/.claude/hooks"
+    },
+    "codex": {
+      "configPath": "~/.codex/config.toml",
+      "rulesDir": "~/.codex/rules",
+      "hooksJsonPath": "~/.codex/hooks.json",
+      "hooksDir": "~/.codex/hooks"
+    }
+  }
+}

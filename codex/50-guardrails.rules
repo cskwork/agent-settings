@@ -1,0 +1,113 @@
+# Portable Codex CLI command guardrails (installed to ~/.codex/rules/50-guardrails.rules).
+# Precedence in Codex execpolicy: forbidden > prompt > allow.
+# Deep argument-order checks (rm outside /tmp, git push origin main --force, protected-path
+# shell writes) are additionally enforced by ~/.codex/hooks/{rm-guard,git-guard,path-guard}.py.
+
+# Hard-deny privilege escalation and catastrophic OS commands (parity with Claude Code & agy).
+prefix_rule(
+    pattern = ["sudo"],
+    decision = "forbidden",
+    justification = "Privilege escalation via sudo is blocked by portable policy.",
+    match = ["sudo rm -rf /tmp/x", "sudo apt update"],
+    not_match = ["echo sudo"],
+)
+
+prefix_rule(
+    pattern = ["chmod", "777"],
+    decision = "forbidden",
+    justification = "World-writable chmod 777 is blocked by portable policy.",
+    match = ["chmod 777 script.sh"],
+    not_match = ["chmod 755 script.sh"],
+)
+
+prefix_rule(
+    pattern = ["chmod", "-R", "777"],
+    decision = "forbidden",
+    justification = "Recursive world-writable chmod -R 777 is blocked by portable policy.",
+    match = ["chmod -R 777 ."],
+    not_match = ["chmod -R 755 ."],
+)
+
+prefix_rule(
+    pattern = ["chown"],
+    decision = "forbidden",
+    justification = "Ownership changes via chown are blocked by portable policy.",
+    match = ["chown root:wheel file"],
+    not_match = ["ls -l file"],
+)
+
+prefix_rule(
+    pattern = [["dd", "mkfs", "fdisk", "shutdown", "reboot", "halt", "poweroff"]],
+    decision = "forbidden",
+    justification = "Destructive disk or host power commands are blocked by portable policy.",
+    match = ["dd if=/dev/zero of=/dev/disk0", "shutdown -h now", "reboot"],
+    not_match = ["git status"],
+)
+
+# Hard-deny unleased force push prefixes (git-guard.py also catches reordered flags like
+# `git push origin main --force` and `+ref` refspecs).
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f"]],
+    decision = "forbidden",
+    justification = "Unleased force push is blocked; use --force-with-lease on a feature branch.",
+    match = ["git push --force origin main", "git push -f origin feature"],
+    not_match = ["git push --force-with-lease origin feature"],
+)
+
+# Prompt on destructive git working-tree / branch operations and recursive rm prefixes
+# (rm-guard.py hard-denies rm outside /tmp and auto-allows clean temp-dir cleanup).
+prefix_rule(
+    pattern = ["rm", ["-rf", "-fr", "-r", "-R", "--recursive"]],
+    decision = "prompt",
+    justification = "Recursive deletion requires review (rm-guard.py denies paths outside /tmp).",
+    match = ["rm -rf build", "rm -fr dist", "rm -r old"],
+    not_match = ["rm /tmp/one-file.txt"],
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "prompt",
+    justification = "git reset --hard discards uncommitted changes.",
+    match = ["git reset --hard", "git reset --hard HEAD~1"],
+    not_match = ["git reset --soft HEAD~1"],
+)
+
+prefix_rule(
+    pattern = ["git", "clean", ["-f", "-fd", "-fx", "-fdx", "--force"]],
+    decision = "prompt",
+    justification = "git clean -f deletes untracked files permanently.",
+    match = ["git clean -fd", "git clean --force"],
+    not_match = ["git clean -n"],
+)
+
+prefix_rule(
+    pattern = ["git", "checkout", "."],
+    decision = "prompt",
+    justification = "git checkout . overwrites working-tree changes.",
+    match = ["git checkout ."],
+    not_match = ["git checkout main"],
+)
+
+prefix_rule(
+    pattern = ["git", "checkout", "--", "."],
+    decision = "prompt",
+    justification = "git checkout -- . overwrites working-tree changes.",
+    match = ["git checkout -- ."],
+    not_match = ["git checkout -- README.md"],
+)
+
+prefix_rule(
+    pattern = ["git", "restore", "."],
+    decision = "prompt",
+    justification = "git restore . discards working-tree changes.",
+    match = ["git restore ."],
+    not_match = ["git restore --staged README.md"],
+)
+
+prefix_rule(
+    pattern = ["git", "branch", "-D"],
+    decision = "prompt",
+    justification = "git branch -D force-deletes an unmerged branch.",
+    match = ["git branch -D feature/old"],
+    not_match = ["git branch -d feature/merged"],
+)
