@@ -143,6 +143,12 @@ for k, v in src.items():
         merged[k] = v
 
 if mode == "claude":
+    # Claude Code matches path rules only as Edit(path), which covers every file-writing tool, and
+    # warns on each start about a Write(path) deny rule. Drop a Write(path) whose Edit(path) twin exists.
+    perm = merged.get("permissions")
+    if isinstance(perm, dict) and isinstance(perm.get("deny"), list):
+        deny = perm["deny"]
+        perm["deny"] = [x for x in deny if not (isinstance(x, str) and x.startswith("Write(") and "Edit(" + x[len("Write("):] in deny)]
     hooks = merged.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         hooks = {}

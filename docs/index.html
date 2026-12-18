@@ -464,7 +464,7 @@
   <span class="k">"permissions"</span>: {
     "defaultMode": "auto",
     "allow": ["Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch"],
-    "deny": [<span class="d">"Edit(~/.ssh/**)"</span>, <span class="d">"Write(~/.claude/settings.json)"</span>, <span class="d">"Bash(sudo:*)"</span>],
+    "deny": [<span class="d">"Edit(~/.ssh/**)"</span>, <span class="d">"Edit(~/.claude/settings.json)"</span>, <span class="d">"Bash(sudo:*)"</span>],
     "ask": [<span class="a">"Bash(git reset --hard*)"</span>, <span class="a">"Bash(git clean -f*)"</span>]
   },
   <span class="k">"hooks.PreToolUse"</span>: ["rm-guard.py", "git-guard.py", "path-guard.py"]

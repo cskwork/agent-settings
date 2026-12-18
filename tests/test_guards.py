@@ -194,7 +194,7 @@ class TestInstallAndExport(unittest.TestCase):
             (home / ".claude/settings.json").write_text(json.dumps({
                 "env": {"ANTHROPIC_BASE_URL": "http://127.0.0.1:8787"},
                 "enabledPlugins": {"claude-hud@claude-hud": True},
-                "permissions": {"allow": ["Bash(local-tool:*)"], "deny": ["Bash(custom:*)"]},
+                "permissions": {"allow": ["Bash(local-tool:*)"], "deny": ["Bash(custom:*)", "Write(~/.ssh/**)", "Edit(~/.ssh/**)"]},
                 "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}]},
             }))
             (home / ".codex/rules").mkdir(parents=True)
@@ -243,6 +243,8 @@ class TestInstallAndExport(unittest.TestCase):
             self.assertTrue(claude["enabledPlugins"]["claude-hud@claude-hud"])
             self.assertIn("Bash(local-tool:*)", claude["permissions"]["allow"])
             self.assertIn("Edit(~/.ssh/**)", claude["permissions"]["deny"])
+            self.assertIn("Bash(custom:*)", claude["permissions"]["deny"])
+            self.assertFalse([x for x in claude["permissions"]["deny"] if x.startswith("Write(")])
             cmds = [h["command"] for e in claude["hooks"]["PreToolUse"] for h in e.get("hooks", [])]
             self.assertTrue(any("rtk hook claude" in c for c in cmds))
             self.assertTrue(any("rm-guard.py" in c for c in cmds))
@@ -330,6 +332,87 @@ class TestInstallAndExport(unittest.TestCase):
             self.assertIn("network_access = true", codex_out)
             self.assertNotIn("CONTEXT7_API_KEY", codex_out)
             self.assertNotIn("sample-proj", codex_out)
+
+
+class TestGitGuardCommitGate(unittest.TestCase):
+    """git-guard runs the pre-commit-gate hook for commits; a stand-in hook passes when `.git/ok` exists."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        for args in (("init", "-q"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t")):
+            self.git(*args)
+        (self.repo / "app.py").write_text("print(1)\n")
+        self.git("add", "app.py")
+        hook = self.tmp / "gate-hook"
+        hook.write_text('#!/bin/sh\n[ -f "$(git rev-parse --git-path ok)" ] || { echo "pre-commit-gate: no gate receipt" >&2; exit 1; }\n')
+        env = {"PRE_COMMIT_GATE_HOOK": str(hook), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        self.old_env = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        self.addCleanup(self.restore_env)
+
+    def restore_env(self):
+        for key, value in self.old_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+
+    def test_commit_without_receipt_is_denied(self):
+        dec, reason = run_py_hook("git-guard.py", "git commit -m add", cwd=str(self.repo))
+        self.assertEqual(dec, "deny")
+        self.assertIn("no gate receipt", reason)
+
+    def test_commit_with_receipt_passes(self):
+        (self.repo / ".git" / "ok").write_text("")
+        dec, _ = run_py_hook("git-guard.py", f"cd {self.repo} && git commit -m add", cwd=str(self.tmp))
+        self.assertIsNone(dec)
+
+    def test_commit_all_with_unstaged_edit_is_denied(self):
+        (self.repo / ".git" / "ok").write_text("")
+        (self.repo / "app.py").write_text("print(2)\n")
+        dec, reason = run_py_hook("git-guard.py", "git commit -am add", cwd=str(self.repo))
+        self.assertEqual(dec, "deny")
+        self.assertIn("working-tree edits", reason)
+
+    def test_heredoc_message_and_chained_staging_are_checked(self):
+        dec, _ = run_py_hook("git-guard.py", "git commit -m \"$(cat <<'EOF'\nfix; a | b\nEOF\n)\"", cwd=str(self.repo))
+        self.assertEqual(dec, "deny")
+        (self.repo / ".git" / "ok").write_text("")
+        dec, reason = run_py_hook("git-guard.py", "git add -A && git commit -m add", cwd=str(self.repo))
+        self.assertEqual(dec, "deny")
+        self.assertIn("its own command", reason)
+
+    def test_redirections_with_unrelated_edit_pass(self):
+        (self.repo / ".git" / "ok").write_text("")
+        (self.repo / "other.py").write_text("x = 1\n")
+        for cmd in ("git commit -m add 2>&1", "git commit -m add > /dev/null", "git commit -F - <<'EOF'\nit's done\nEOF"):
+            dec, _ = run_py_hook("git-guard.py", cmd, cwd=str(self.repo))
+            self.assertIsNone(dec, cmd)
+
+    def test_unclear_repository_asks(self):
+        for cmd in ('git -C "$REPO" commit -m add', 'cd "$HOME/x" && git commit -m add', "git -C /nonexistent/repo commit -m add"):
+            dec, _ = run_py_hook("git-guard.py", cmd, cwd=str(self.tmp))
+            self.assertEqual(dec, "ask", cmd)
+
+    def test_apostrophe_in_comment_keeps_push_checked(self):
+        dec, _ = run_py_hook("git-guard.py", "git fetch  # what's new\ngit push --force origin main")
+        self.assertEqual(dec, "deny")
+
+    def test_codex_copy_skips_commit_gate(self):
+        codex_hooks = self.tmp / ".codex" / "hooks"
+        codex_hooks.mkdir(parents=True)
+        (codex_hooks / "git-guard.py").write_text((GUARDS / "git-guard.py").read_text())
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit -m add"}, "cwd": str(self.repo)})
+        res = subprocess.run(["python3", str(codex_hooks / "git-guard.py")], input=payload, text=True,
+                             capture_output=True, check=True)
+        self.assertEqual(res.stdout.strip(), "")
 
 
 if __name__ == "__main__":
