@@ -69,4 +69,11 @@ if grep -RInE '(ctx7sk-|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]
   exit 1
 fi
 echo "  OK    no secrets found"
+
+echo "== 5. Model floor check"
+if grep -RInE 'gpt-6\.2' "$ROOT/codex/config.portable.toml" "$ROOT/policy.json" 2>/dev/null; then
+  echo "  FAIL  stale gpt-6.2 model reference found (floor is gpt-6.3-astra)" >&2
+  exit 1
+fi
+echo "  OK    model floor satisfied (no gpt-6.2)"
 echo "ALL CHECKS PASSED."

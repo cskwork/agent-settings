@@ -436,6 +436,68 @@ function findRedirectionTargets(seg) {
   return targets;
 }
 
+const SAFE_REDIR_RE = /^(?:\d*(?:>>?|>\||&>>?|<>|<)\s*\/dev\/null|\d*>&\d+|\d*[<>]&-)(?=$|[\s;&|])/;
+
+function stripSafeRedirections(seg) {
+  let out = "";
+  let quote = null;
+  let escaped = false;
+  for (let i = 0; i < seg.length; i++) {
+    const ch = seg[i];
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (quote === "'") {
+      out += ch;
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      out += ch;
+      if (ch === "\\") escaped = true;
+      else if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === "\\") {
+      out += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (i === 0 || /\s/.test(seg[i - 1])) {
+      const m = seg.slice(i).match(SAFE_REDIR_RE);
+      if (m) {
+        i += m[0].length - 1;
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function extractRmTargets(args) {
+  const targets = [];
+  let afterDd = false;
+  for (const tok of args) {
+    if (!afterDd && tok === "--") {
+      afterDd = true;
+      continue;
+    }
+    if (!afterDd && tok.startsWith("-")) {
+      continue;
+    }
+    targets.push(tok);
+  }
+  return targets;
+}
+
 export function decide(command, opts = {}) {
   const home = opts.home || os.homedir();
   const tmpdir = opts.tmpdir || process.env.TMPDIR || "/tmp";
@@ -525,7 +587,19 @@ export function decide(command, opts = {}) {
 
     if (RM_CMDS.has(cmd)) {
       sawRm = true;
-      const targets = rest.filter((t) => !t.startsWith("-"));
+      let rmTokens;
+      try {
+        rmTokens = tokenize(stripSafeRedirections(seg));
+      } catch {
+        return {
+          decision: "deny",
+          reason: "rm-guard: could not parse the rm command; run a plain `rm <temp path>`.",
+        };
+      }
+      while (rmTokens.length && (WRAPPERS.has(rmTokens[0]) || /^\w+=/.test(rmTokens[0]))) {
+        rmTokens.shift();
+      }
+      const targets = extractRmTargets(rmTokens.slice(1));
       if (!targets.length) {
         return { decision: "deny", reason: "rm-guard: rm without a target." };
       }

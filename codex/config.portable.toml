@@ -1,7 +1,7 @@
 # Portable Codex CLI defaults (merged into ~/.codex/config.toml without touching
 # machine-local [projects.*], [mcp_servers.*], [hooks.state.*], or [desktop] tables).
 
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 personality = "pragmatic"
 sandbox_mode = "workspace-write"
 approval_policy = "on-request"

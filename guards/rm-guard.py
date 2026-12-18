@@ -98,6 +98,77 @@ def expand(arg, cwd):
     return os.path.normpath(arg if os.path.isabs(arg) else os.path.join(cwd, arg))
 
 
+SAFE_REDIR_RE = re.compile(
+    r"^(?:\d*(?:>>?|>\||&>>?|<>|<)\s*/dev/null|\d*>&\d+|\d*[<>]&-)(?=$|[\s;&|])"
+)
+
+
+def strip_safe_redirections(seg):
+    """Remove only unquoted safe redirections (/dev/null, fd dups like 2>&1) before shlex.split.
+
+    Quoted tokens (e.g. `'>'`) and redirections to regular files (e.g. `> ./README.md`)
+    are preserved verbatim so they remain subject to rm target validation.
+    """
+    out = []
+    quote = None
+    escaped = False
+    i = 0
+    n = len(seg)
+    while i < n:
+        ch = seg[i]
+        if escaped:
+            out.append(ch)
+            escaped = False
+            i += 1
+            continue
+        if quote == "'":
+            out.append(ch)
+            if ch == "'":
+                quote = None
+            i += 1
+            continue
+        if quote == '"':
+            out.append(ch)
+            if ch == "\\":
+                escaped = True
+            elif ch == '"':
+                quote = None
+            i += 1
+            continue
+        if ch == "\\":
+            out.append(ch)
+            escaped = True
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if i == 0 or seg[i - 1].isspace():
+            m = SAFE_REDIR_RE.match(seg[i:])
+            if m:
+                i += m.end()
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def extract_rm_targets(args):
+    """Return file targets for rm/rmdir/unlink, honoring `--`."""
+    targets = []
+    after_dd = False
+    for tok in args:
+        if not after_dd and tok == "--":
+            after_dd = True
+            continue
+        if not after_dd and tok.startswith("-"):
+            continue
+        targets.append(tok)
+    return targets
+
+
 def decide(command, cwd):
     """Return (decision, reason); decision is 'allow', 'deny', or None (fall through)."""
     if not re.search(r"\b(rm|rmdir|unlink)\b", command):
@@ -107,7 +178,7 @@ def decide(command, cwd):
         if not seg.strip():
             continue
         try:
-            tokens = shlex.split(seg, comments=True)
+            tokens = shlex.split(strip_safe_redirections(seg), comments=True)
         except ValueError:
             if re.search(r"(^|\s)(rm|rmdir|unlink)\s", seg):
                 return "deny", "rm-guard: could not parse the rm command; run a plain `rm <temp path>`."
@@ -125,7 +196,7 @@ def decide(command, cwd):
             only_rm = False
             continue
         saw_rm = True
-        targets = [t for t in tokens[1:] if not t.startswith("-")]
+        targets = extract_rm_targets(tokens[1:])
         if not targets:
             return "deny", "rm-guard: rm without a target."
         for t in targets:

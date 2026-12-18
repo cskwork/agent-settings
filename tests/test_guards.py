@@ -88,6 +88,47 @@ class TestRmGuardParity(unittest.TestCase):
         self.assertIsNone(py_dec)
         self.assertEqual(agy_dec, "ask")
 
+    def test_redirections_and_double_dash_and_grep_pattern(self):
+        for cmd in (
+            "rm -rf /tmp/scratch-dir 2>/dev/null",
+            "rm -f /tmp/scratch-dir/a > /dev/null 2>&1",
+            "rm -f -- /tmp/scratch-dir/-dash",
+        ):
+            py_dec, _ = run_py_hook("rm-guard.py", cmd)
+            agy_dec, _ = run_agy_hook(cmd)
+            self.assertEqual(py_dec, "allow", cmd)
+            self.assertEqual(agy_dec, "allow", cmd)
+
+        py_dec, _ = run_py_hook("rm-guard.py", "rm -f -- -evil", cwd="/Users/alice")
+        agy_dec, _ = run_agy_hook("rm -f -- -evil", cwd="/Users/alice")
+        self.assertEqual(py_dec, "deny")
+        self.assertEqual(agy_dec, "deny")
+
+        # Quoted redirection operator and non-/dev/null file redirection must NOT be stripped/allowed.
+        for sneaky in (
+            "rm -rf /tmp/scratch '>' /Users/alice/important",
+            "rm -rf /tmp/scratch > ./README.md",
+        ):
+            py_dec, _ = run_py_hook("rm-guard.py", sneaky, cwd="/Users/alice")
+            agy_dec, _ = run_agy_hook(sneaky, cwd="/Users/alice")
+            self.assertEqual(py_dec, "deny", sneaky)
+            self.assertEqual(agy_dec, "deny", sneaky)
+
+        grep_cmd = 'grep -E "foo|rm -rf" app.py'
+        py_dec, _ = run_py_hook("rm-guard.py", grep_cmd)
+        agy_dec, _ = run_agy_hook(grep_cmd)
+        self.assertIsNone(py_dec)
+        self.assertEqual(agy_dec, "ask")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".claude").mkdir(parents=True)
+            redir_cmd = "rm -rf /tmp/scratch-dir > ~/.claude/settings.json"
+            agy_dec, _ = run_agy_hook(redir_cmd, home=home)
+            path_dec, _ = run_py_hook("path-guard.py", redir_cmd, home=home)
+            self.assertEqual(agy_dec, "deny")
+            self.assertEqual(path_dec, "deny")
+
 
 class TestGitGuardParity(unittest.TestCase):
     def test_unleased_force_push_denied_both(self):
@@ -253,7 +294,7 @@ class TestInstallAndExport(unittest.TestCase):
 
             # Verify Codex updated portable keys while preserving secrets/projects/default.rules/rtk.
             toml = (home / ".codex/config.toml").read_text()
-            self.assertIn('model = "gpt-6.2-sol"', toml)
+            self.assertIn('model = "gpt-6.3-astra"', toml)
             self.assertIn('sandbox_mode = "workspace-write"', toml)
             self.assertIn('approval_policy = "on-request"', toml)
             self.assertIn("network_access = true", toml)
@@ -305,7 +346,7 @@ class TestInstallAndExport(unittest.TestCase):
             }))
             (home / ".codex/rules").mkdir(parents=True)
             (home / ".codex/config.toml").write_text(
-                'model = "gpt-6.2-sol"\n'
+                'model = "gpt-6.3-astra"\n'
                 'sandbox_mode = "workspace-write"\n'
                 'approval_policy = "on-request"\n\n'
                 '[sandbox_workspace_write]\n'
@@ -328,7 +369,7 @@ class TestInstallAndExport(unittest.TestCase):
             self.assertNotIn("env", claude_out)
             self.assertEqual(claude_out["permissions"]["allow"], ["Read"])
             codex_out = (repo_copy / "codex/config.portable.toml").read_text()
-            self.assertIn('model = "gpt-6.2-sol"', codex_out)
+            self.assertIn('model = "gpt-6.3-astra"', codex_out)
             self.assertIn("network_access = true", codex_out)
             self.assertNotIn("CONTEXT7_API_KEY", codex_out)
             self.assertNotIn("sample-proj", codex_out)
